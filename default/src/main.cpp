@@ -5,26 +5,35 @@
 
 using namespace geode::prelude;
 
-struct VanillaFace {
-    std::string frameName;
+struct FaceEntry {
+    std::string modID;      // Empty "" = vanilla GD sprite
+    std::string frameName;  // Sprite frame name
     std::string labelText;
     std::string defaultStars;
 };
 
-static std::vector<VanillaFace> g_vanillaFaces = {
-    { "difficulty_00_btn_001.png", "NA", "0" },
-    { "difficulty_auto_btn_001.png", "Auto", "1" },
-    { "difficulty_01_btn_001.png", "Easy", "2" },
-    { "difficulty_02_btn_001.png", "Normal", "3" },
-    { "difficulty_03_btn_001.png", "Hard", "5" },
-    { "difficulty_04_btn_001.png", "Harder", "7" },
-    { "difficulty_05_btn_001.png", "Insane", "9" },
-    { "difficulty_07_btn_001.png", "Easy Demon", "10" },
-    { "difficulty_08_btn_001.png", "Medium Demon", "10" },
-    { "difficulty_06_btn_001.png", "Hard Demon", "10" },
-    { "difficulty_09_btn_001.png", "Insane Demon", "10" },
-    { "difficulty_10_btn_001.png", "Extreme Demon", "10" }
+static std::vector<FaceEntry> g_faces = {
+    { "", "difficulty_00_btn_001.png", "NA", "0" },
+    { "", "difficulty_auto_btn_001.png", "Auto", "1" },
+    { "haucznik.heavenly-difficulty", "haucznik.heavenly-difficulty/heavenly.png", "Heavenly", "1.5" },
+    { "", "difficulty_01_btn_001.png", "Easy", "2" },
+    { "", "difficulty_02_btn_001.png", "Normal", "3" },
+    { "", "difficulty_03_btn_001.png", "Hard", "5" },
+    { "", "difficulty_04_btn_001.png", "Harder", "7" },
+    { "", "difficulty_05_btn_001.png", "Insane", "9" },
+    { "", "difficulty_07_btn_001.png", "Easy Demon", "10" },
+    { "", "difficulty_08_btn_001.png", "Medium Demon", "10" },
+    { "", "difficulty_06_btn_001.png", "Hard Demon", "10" },
+    { "", "difficulty_09_btn_001.png", "Insane Demon", "10" },
+    { "", "difficulty_10_btn_001.png", "Extreme Demon", "10" }
 };
+
+bool isFaceAvailable(const FaceEntry& entry) {
+    if (!entry.modID.empty() && !Loader::get()->isModLoaded(entry.modID)) {
+        return false;
+    }
+    return CCSpriteFrameCache::get()->spriteFrameByName(entry.frameName.c_str()) != nullptr;
+}
 
 class SimpleFakeRatePopup : public geode::Popup {
 protected:
@@ -54,7 +63,7 @@ protected:
             m_featureState = obj["feature"].asInt().unwrapOr(0);
         }
 
-        // Grid of Vanilla Faces
+        // Grid of Faces (Vanilla + Heavenly!)
         auto gridMenu = CCMenu::create();
         gridMenu->setContentSize({ 320.f, 110.f });
         gridMenu->setPosition({ winSize.width / 2, winSize.height / 2 + 20.f });
@@ -62,13 +71,15 @@ protected:
             RowLayout::create()
                 ->setGrowCrossAxis(true)
                 ->setCrossAxisOverflow(false)
-                ->setGap(12.f)
+                ->setGap(10.f)
         );
 
-        for (size_t i = 0; i < g_vanillaFaces.size(); i++) {
-            auto spr = CCSprite::createWithSpriteFrameName(g_vanillaFaces[i].frameName.c_str());
+        for (size_t i = 0; i < g_faces.size(); i++) {
+            if (!isFaceAvailable(g_faces[i])) continue;
+
+            auto spr = CCSprite::createWithSpriteFrameName(g_faces[i].frameName.c_str());
             if (!spr) continue;
-            spr->setScale(0.7f);
+            spr->setScale(0.68f);
 
             auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SimpleFakeRatePopup::onPickFace));
             btn->setTag(static_cast<int>(i));
@@ -77,7 +88,7 @@ protected:
         gridMenu->updateLayout();
         m_mainLayer->addChild(gridMenu);
 
-        // Star Input Box
+        // Star Input Box (supports 1.5, RURA, 999, 10^10^10!)
         m_starsInput = TextInput::create(100.f, "Stars");
         m_starsInput->setPosition({ winSize.width / 2, 58.f });
         m_starsInput->setString(savedStars);
@@ -113,9 +124,9 @@ protected:
 
     void onPickFace(CCObject* sender) {
         int idx = sender->getTag();
-        m_selectedFrame = g_vanillaFaces[idx].frameName;
-        m_selectedLabel = g_vanillaFaces[idx].labelText;
-        m_starsInput->setString(g_vanillaFaces[idx].defaultStars);
+        m_selectedFrame = g_faces[idx].frameName;
+        m_selectedLabel = g_faces[idx].labelText;
+        m_starsInput->setString(g_faces[idx].defaultStars);
     }
 
     void onCycleFeature(CCObject*) {
@@ -186,12 +197,15 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
             if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(frameName.c_str())) {
                 m_difficultySprite->setDisplayFrame(frame);
             }
-            if (m_difficultySprite->m_difficultyLabel) {
-                auto labelText = obj["label"].asString().unwrapOr("");
-                m_difficultySprite->m_difficultyLabel->setString(labelText.c_str());
-            }
             int feat = obj["feature"].asInt().unwrapOr(0);
             m_difficultySprite->updateFeatureState(static_cast<GJFeatureState>(feat));
+        }
+
+        // Hide "DEMON" text if we switched to a non-demon face like Heavenly!
+        auto labelText = obj["label"].asString().unwrapOr("");
+        if (auto demonLabel = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("demon-label"))) {
+            bool isDemon = labelText.find("Demon") != std::string::npos;
+            demonLabel->setVisible(isDemon);
         }
 
         if (m_starsLabel) {
