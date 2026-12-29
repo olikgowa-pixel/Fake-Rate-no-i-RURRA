@@ -7,7 +7,7 @@ using namespace geode::prelude;
 
 struct FaceEntry {
     std::string modID;      // Empty "" = vanilla GD sprite
-    std::string frameName;  // Sprite frame name
+    std::string frameName;  // Sprite frame or file name
     std::string labelText;
     std::string defaultStars;
 };
@@ -28,11 +28,23 @@ static std::vector<FaceEntry> g_faces = {
     { "", "difficulty_10_btn_001.png", "Extreme Demon", "10" }
 };
 
+CCSprite* createFaceSprite(const std::string& name) {
+    if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(name.c_str())) {
+        return CCSprite::createWithSpriteFrame(frame);
+    }
+    if (auto spr = CCSprite::create(name.c_str())) {
+        if (spr->getContentSize().width > 0) {
+            return spr;
+        }
+    }
+    return nullptr;
+}
+
 bool isFaceAvailable(const FaceEntry& entry) {
     if (!entry.modID.empty() && !Loader::get()->isModLoaded(entry.modID)) {
         return false;
     }
-    return CCSpriteFrameCache::get()->spriteFrameByName(entry.frameName.c_str()) != nullptr;
+    return createFaceSprite(entry.frameName) != nullptr;
 }
 
 class SimpleFakeRatePopup : public geode::Popup {
@@ -77,7 +89,7 @@ protected:
         for (size_t i = 0; i < g_faces.size(); i++) {
             if (!isFaceAvailable(g_faces[i])) continue;
 
-            auto spr = CCSprite::createWithSpriteFrameName(g_faces[i].frameName.c_str());
+            auto spr = createFaceSprite(g_faces[i].frameName);
             if (!spr) continue;
             spr->setScale(0.68f);
 
@@ -194,8 +206,8 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         if (frameName.empty()) return;
 
         if (m_difficultySprite) {
-            if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(frameName.c_str())) {
-                m_difficultySprite->setDisplayFrame(frame);
+            if (auto newSpr = createFaceSprite(frameName)) {
+                m_difficultySprite->setDisplayFrame(newSpr->displayFrame());
             }
             int feat = obj["feature"].asInt().unwrapOr(0);
             m_difficultySprite->updateFeatureState(static_cast<GJFeatureState>(feat));
