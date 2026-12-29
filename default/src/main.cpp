@@ -7,22 +7,23 @@ using namespace geode::prelude;
 
 struct VanillaFace {
     std::string frameName;
+    std::string labelText;
     std::string defaultStars;
 };
 
 static std::vector<VanillaFace> g_vanillaFaces = {
-    { "difficulty_00_btn_001.png", "0" },   // NA
-    { "difficulty_auto_btn_001.png", "1" }, // Auto
-    { "difficulty_01_btn_001.png", "2" },   // Easy
-    { "difficulty_02_btn_001.png", "3" },   // Normal
-    { "difficulty_03_btn_001.png", "5" },   // Hard
-    { "difficulty_04_btn_001.png", "7" },   // Harder
-    { "difficulty_05_btn_001.png", "9" },   // Insane
-    { "difficulty_07_btn_001.png", "10" },  // Easy Demon
-    { "difficulty_08_btn_001.png", "10" },  // Medium Demon
-    { "difficulty_06_btn_001.png", "10" },  // Hard Demon
-    { "difficulty_09_btn_001.png", "10" },  // Insane Demon
-    { "difficulty_10_btn_001.png", "10" }   // Extreme Demon
+    { "difficulty_00_btn_001.png", "NA", "0" },
+    { "difficulty_auto_btn_001.png", "Auto", "1" },
+    { "difficulty_01_btn_001.png", "Easy", "2" },
+    { "difficulty_02_btn_001.png", "Normal", "3" },
+    { "difficulty_03_btn_001.png", "Hard", "5" },
+    { "difficulty_04_btn_001.png", "Harder", "7" },
+    { "difficulty_05_btn_001.png", "Insane", "9" },
+    { "difficulty_07_btn_001.png", "Easy Demon", "10" },
+    { "difficulty_08_btn_001.png", "Medium Demon", "10" },
+    { "difficulty_06_btn_001.png", "Hard Demon", "10" },
+    { "difficulty_09_btn_001.png", "Insane Demon", "10" },
+    { "difficulty_10_btn_001.png", "Extreme Demon", "10" }
 };
 
 class SimpleFakeRatePopup : public geode::Popup {
@@ -30,7 +31,8 @@ protected:
     int m_levelID;
     std::function<void()> m_onApply;
     std::string m_selectedFrame = "difficulty_02_btn_001.png";
-    int m_featureState = 0; // 0=None, 1=Featured, 2=Epic, 3=Legendary, 4=Mythic
+    std::string m_selectedLabel = "Normal";
+    int m_featureState = 0;
     TextInput* m_starsInput = nullptr;
 
     bool init(int levelID, std::function<void()> onApply) {
@@ -43,11 +45,11 @@ protected:
         auto winSize = m_mainLayer->getContentSize();
         auto key = fmt::format("lvl_{}", levelID);
 
-        // Load saved settings if they exist
         std::string savedStars = "3";
         if (Mod::get()->hasSavedValue(key)) {
             auto obj = Mod::get()->getSavedValue<matjson::Value>(key);
             m_selectedFrame = obj["frame"].asString().unwrapOr("difficulty_02_btn_001.png");
+            m_selectedLabel = obj["label"].asString().unwrapOr("Normal");
             savedStars = obj["stars"].asString().unwrapOr("3");
             m_featureState = obj["feature"].asInt().unwrapOr(0);
         }
@@ -112,6 +114,7 @@ protected:
     void onPickFace(CCObject* sender) {
         int idx = sender->getTag();
         m_selectedFrame = g_vanillaFaces[idx].frameName;
+        m_selectedLabel = g_vanillaFaces[idx].labelText;
         m_starsInput->setString(g_vanillaFaces[idx].defaultStars);
     }
 
@@ -130,6 +133,7 @@ protected:
     void onSave(CCObject*) {
         matjson::Value obj;
         obj["frame"] = m_selectedFrame;
+        obj["label"] = m_selectedLabel;
         obj["stars"] = m_starsInput->getString();
         obj["feature"] = m_featureState;
         Mod::get()->setSavedValue(fmt::format("lvl_{}", m_levelID), obj);
@@ -181,6 +185,10 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         if (m_difficultySprite) {
             if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(frameName.c_str())) {
                 m_difficultySprite->setDisplayFrame(frame);
+            }
+            if (m_difficultySprite->m_difficultyLabel) {
+                auto labelText = obj["label"].asString().unwrapOr("");
+                m_difficultySprite->m_difficultyLabel->setString(labelText.c_str());
             }
             int feat = obj["feature"].asInt().unwrapOr(0);
             m_difficultySprite->updateFeatureState(static_cast<GJFeatureState>(feat));
