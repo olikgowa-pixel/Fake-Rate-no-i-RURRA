@@ -1,13 +1,23 @@
 name: Build Geode Mod
-
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-  workflow_dispatch:
-
+on: [push, workflow_dispatch]
 jobs:
   build:
-    uses: geode-sdk/build-geode-mod/.github/workflows/build.yml@v6
-    with:
-      platforms: '["win", "android64", "android32"]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+            target: Android64
+          - os: ubuntu-latest
+            target: Android32
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: geode-sdk/build-geode-mod@main
+        with:
+          target: ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mod-${{ matrix.target || 'Windows' }}
+          path: build/*.geode
