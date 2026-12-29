@@ -25,7 +25,7 @@ static std::vector<VanillaFace> g_vanillaFaces = {
     { "difficulty_10_btn_001.png", "10" }   // Extreme Demon
 };
 
-class SimpleFakeRatePopup : public geode::Popup<int, std::function<void()>> {
+class SimpleFakeRatePopup : public geode::Popup {
 protected:
     int m_levelID;
     std::function<void()> m_onApply;
@@ -33,7 +33,9 @@ protected:
     int m_featureState = 0; // 0=None, 1=Featured, 2=Epic, 3=Legendary, 4=Mythic
     TextInput* m_starsInput = nullptr;
 
-    bool setup(int levelID, std::function<void()> onApply) override {
+    bool init(int levelID, std::function<void()> onApply) {
+        if (!Popup::init(360.f, 240.f)) return false;
+
         m_levelID = levelID;
         m_onApply = onApply;
         this->setTitle("Simple Fake Rate");
@@ -138,11 +140,11 @@ protected:
 public:
     static SimpleFakeRatePopup* create(int levelID, std::function<void()> onApply) {
         auto ret = new SimpleFakeRatePopup();
-        if (ret && ret->initAnchored(360.f, 240.f, levelID, onApply)) {
+        if (ret && ret->init(levelID, onApply)) {
             ret->autorelease();
             return ret;
         }
-        CC_SAFE_DELETE(ret);
+        delete ret;
         return nullptr;
     }
 };
