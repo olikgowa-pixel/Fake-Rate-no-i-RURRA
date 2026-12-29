@@ -160,7 +160,7 @@ protected:
         m_mainLayer->addChild(bottomMenu);
         return true;
     }
-    std::vector<int> getTabIndices() {
+       std::vector<int> getTabIndices() {
         std::vector<int> list;
         for (size_t i = 0; i < g_allFaces.size(); i++) {
             if (g_allFaces[i].tab == m_activeTab) list.push_back(static_cast<int>(i));
@@ -254,11 +254,18 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         applyFakeRate();
         return true;
     }
-    void onOpenPopup(CCObject*) {
-        UltimateFakeRatePopup::create(m_level->m_levelID, [this]() { this->applyFakeRate(); })->show();
+
+    void updateLabelValues() {
+        LevelInfoLayer::updateLabelValues();
+        applyFakeRate();
     }
+
+    void onOpenPopup(CCObject*) {
+        UltimateFakeRatePopup::create(m_level->m_levelID.value(), [this]() { this->applyFakeRate(); })->show();
+    }
+
     void applyFakeRate() {
-        auto key = fmt::format("lvl_{}", m_level->m_levelID);
+        auto key = fmt::format("lvl_{}", m_level->m_levelID.value());
         if (!Mod::get()->hasSavedValue(key)) return;
         auto obj = Mod::get()->getSavedValue<matjson::Value>(key);
         auto frameName = obj["frame"].asString().unwrapOr("");
@@ -290,3 +297,4 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         }
     }
 };
+
