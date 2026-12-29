@@ -48,9 +48,7 @@ void buildFaceRegistry() {
     auto dict = CCSpriteFrameCache::get()->m_pSpriteFrames;
     if (!dict) return;
 
-    CCDictElement* el = nullptr;
-    CCDICT_FOREACH(dict, el) {
-        std::string name = el->getStrKey();
+    for (auto [name, frame] : CCDictionaryExt<std::string, CCSpriteFrame*>(dict)) {
         if (name.find("small") != std::string::npos || name.find("icon") != std::string::npos) continue;
         for (const auto& r : rules) {
             if (Loader::get()->isModLoaded(r.modID) && name.rfind(r.modID + "/", 0) == 0) {
