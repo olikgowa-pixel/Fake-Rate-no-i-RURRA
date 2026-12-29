@@ -15,8 +15,8 @@
 		"geode.node-ids": ">=v1.23.3"
 	},
 	"resources": {
-		"sprites": [
-			"../resources/heavenly.png"
+		"files": [
+			"resources/heavenly.png"
 		]
 	}
 }
