@@ -153,6 +153,8 @@ protected:
             if (g_allFaces[i].tab != m_activeTab || count >= 24) continue;
             auto spr = CCSprite::createWithSpriteFrameName(g_allFaces[i].frameName.c_str());
             if (!spr) continue;
+            if (spr->getContentSize().width > 110.f || spr->getContentSize().height > 110.f) continue;
+
             spr->setScale(0.6f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(UltimateFakeRatePopup::onPickFace));
             btn->setTag(static_cast<int>(i));
