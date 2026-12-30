@@ -10,13 +10,14 @@
 	"name": "Ultimate Fake Rate",
 	"version": "v1.0.0",
 	"developer": "Haucznik",
-	"description": "Custom Fake Rate mod.",
+	"description": "Custom Fake Rate with multi-mod difficulty tabs, pagination, Seraphic & Uni-Cosmic, and Sparks/Planets.",
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
 	},
 	"resources": {
 		"sprites": [
-			"resources/heavenly.png"
+			"resources/seraphic.png",
+			"resources/unicosmic.png"
 		]
 	}
 }
