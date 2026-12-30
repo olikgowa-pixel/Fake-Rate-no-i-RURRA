@@ -5,7 +5,7 @@
 
 using namespace geode::prelude;
 
-enum class DiffTab { Core = 0, Demons = 1, GDDP = 2, Variants = 3, Extra = 4 };
+enum class DiffTab { Core = 0, Demons = 1, GDDP = 2, Variants = 3, Extra = 4, Cosmic = 5 };
 
 struct FaceEntry {
     DiffTab tab;
@@ -18,6 +18,7 @@ static std::vector<FaceEntry> g_allFaces;
 
 void buildFaceRegistry() {
     g_allFaces.clear();
+    // 1. Core
     g_allFaces.push_back({ DiffTab::Core, "difficulty_00_btn_001.png", "NA", "0" });
     g_allFaces.push_back({ DiffTab::Core, "difficulty_auto_btn_001.png", "Auto", "1" });
     g_allFaces.push_back({ DiffTab::Core, "difficulty_01_btn_001.png", "Easy", "2" });
@@ -26,12 +27,20 @@ void buildFaceRegistry() {
     g_allFaces.push_back({ DiffTab::Core, "difficulty_04_btn_001.png", "Harder", "7" });
     g_allFaces.push_back({ DiffTab::Core, "difficulty_05_btn_001.png", "Insane", "9" });
 
+    // 2. Demons
     g_allFaces.push_back({ DiffTab::Demons, "difficulty_07_btn_001.png", "Easy Demon", "10" });
     g_allFaces.push_back({ DiffTab::Demons, "difficulty_08_btn_001.png", "Medium Demon", "10" });
     g_allFaces.push_back({ DiffTab::Demons, "difficulty_06_btn_001.png", "Hard Demon", "10" });
     g_allFaces.push_back({ DiffTab::Demons, "difficulty_09_btn_001.png", "Insane Demon", "10" });
     g_allFaces.push_back({ DiffTab::Demons, "difficulty_10_btn_001.png", "Extreme Demon", "10" });
 
+    // 6. Cosmic (Seraphic & Uni-Cosmic)
+    if (CCSpriteFrameCache::get()->spriteFrameByName("seraphic.png"_spr))
+        g_allFaces.push_back({ DiffTab::Cosmic, "seraphic.png"_spr, "Seraphic", "999" });
+    if (CCSpriteFrameCache::get()->spriteFrameByName("unicosmic.png"_spr))
+        g_allFaces.push_back({ DiffTab::Cosmic, "unicosmic.png"_spr, "Uni-Cosmic", "10^10^10" });
+
+    // Auto-scan installed external mods
     struct ModRule { std::string modID; DiffTab tab; std::string stars; };
     std::vector<ModRule> rules = {
         { "uproxide.more_difficulties", DiffTab::Core, "4" },
@@ -93,13 +102,13 @@ protected:
             m_currency = obj["currency"].asInt().unwrapOr(0);
         }
 
-        const char* tabNames[] = { "Core", "Demons", "GDDP", "Variants", "Extra" };
+        const char* tabNames[] = { "Core", "Demons", "GDDP", "Variants", "Extra", "Cosmic" };
         auto tabMenu = CCMenu::create();
         tabMenu->setPosition({ winSize.width / 2, winSize.height - 46.f });
-        tabMenu->setLayout(RowLayout::create()->setGap(6.f));
+        tabMenu->setLayout(RowLayout::create()->setGap(4.f));
 
-        for (int i = 0; i < 5; i++) {
-            auto spr = ButtonSprite::create(tabNames[i], 46, true, "bigFont.fnt", "GJ_button_04.png", 20.f, 0.45f);
+        for (int i = 0; i < 6; i++) {
+            auto spr = ButtonSprite::create(tabNames[i], 42, true, "bigFont.fnt", "GJ_button_04.png", 20.f, 0.4f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(UltimateFakeRatePopup::onTabSelect));
             btn->setTag(i);
             tabMenu->addChild(btn);
@@ -160,7 +169,7 @@ protected:
         m_mainLayer->addChild(bottomMenu);
         return true;
     }
-       std::vector<int> getTabIndices() {
+    std::vector<int> getTabIndices() {
         std::vector<int> list;
         for (size_t i = 0; i < g_allFaces.size(); i++) {
             if (g_allFaces[i].tab == m_activeTab) list.push_back(static_cast<int>(i));
@@ -187,7 +196,8 @@ protected:
             int faceIdx = indices[idx];
             auto spr = CCSprite::createWithSpriteFrameName(g_allFaces[faceIdx].frameName.c_str());
             if (!spr) continue;
-            spr->setScale(0.6f);
+            float maxDim = std::max(spr->getContentSize().width, spr->getContentSize().height);
+            spr->setScale(maxDim > 0.f ? (30.f / maxDim) : 0.6f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(UltimateFakeRatePopup::onPickFace));
             btn->setTag(faceIdx);
             menu->addChild(btn);
@@ -205,6 +215,7 @@ protected:
             m_selectedFrame = g_allFaces[idx].frameName;
             m_selectedLabel = g_allFaces[idx].labelText;
             m_starsInput->setString(g_allFaces[idx].defaultStars);
+            Notification::create("Face Selected!", NotificationIcon::Success)->show();
         }
     }
     void onCycleFeature(CCObject*) {
@@ -251,17 +262,19 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
             menu->addChild(btn);
             menu->updateLayout();
         }
-        applyFakeRate();
+        Loader::get()->queueInMainThread([this]() { this->applyFakeRate(); });
         return true;
     }
 
     void updateLabelValues() {
         LevelInfoLayer::updateLabelValues();
-        applyFakeRate();
+        Loader::get()->queueInMainThread([this]() { this->applyFakeRate(); });
     }
 
     void onOpenPopup(CCObject*) {
-        UltimateFakeRatePopup::create(m_level->m_levelID.value(), [this]() { this->applyFakeRate(); })->show();
+        UltimateFakeRatePopup::create(m_level->m_levelID.value(), [this]() {
+            Loader::get()->queueInMainThread([this]() { this->applyFakeRate(); });
+        })->show();
     }
 
     void applyFakeRate() {
@@ -272,8 +285,11 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         if (frameName.empty()) return;
 
         if (m_difficultySprite) {
-            if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(frameName.c_str()))
+            if (auto frame = CCSpriteFrameCache::get()->spriteFrameByName(frameName.c_str())) {
                 m_difficultySprite->setDisplayFrame(frame);
+                float maxDim = std::max(frame->getOriginalSize().width, frame->getOriginalSize().height);
+                if (maxDim > 70.f) m_difficultySprite->setScale(48.f / maxDim);
+            }
             m_difficultySprite->updateFeatureState(static_cast<GJFeatureState>(obj["feature"].asInt().unwrapOr(0)));
         }
         auto labelText = obj["label"].asString().unwrapOr("");
@@ -297,4 +313,3 @@ class $modify(MyLevelInfoLayer, LevelInfoLayer) {
         }
     }
 };
-
